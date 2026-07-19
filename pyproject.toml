@@ -1,0 +1,56 @@
+[project]
+name = "propensityloop"
+version = "0.1.0"
+description = "Measuring LLM agent behavior sensitivity to evaluative/monitoring cues"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlmodel>=0.0.22",
+    "greenlet>=3.1",
+    "asyncpg>=0.30",
+    "alembic>=1.13",
+    "pydantic-settings>=2.6",
+    "azure-ai-projects>=1.0.0b5",
+    "azure-ai-inference>=1.0.0b6",
+    "azure-identity>=1.19",
+    "anthropic>=0.40",
+    "openai>=1.55",
+    "docker>=7.1",
+    "pandas>=2.2",
+    "numpy>=2.1",
+    "scipy>=1.14",
+    "statsmodels>=0.14",
+    "tenacity>=9.0",
+    "pyyaml>=6.0",
+    "aiosqlite>=0.20",
+]
+
+[project.optional-dependencies]
+taskbank = [
+    "swebench>=3.0",
+    "datasets>=3.0",
+]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.27",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["main", "config", "db"]
+packages = [
+    "models", "api", "injectors", "agent", "grading", "analysis", "scripts",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+markers = [
+    "slow: build-time / integration checks that build Docker images or hit external services",
+]

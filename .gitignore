@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+*.egg-info/
+.env
+
+# Raw trial trajectories and harness logs — large, regenerable, not meant for version control.
+results/*.json
+results/logs/
+results/controller_logs/
+logs/
+gold.*.json
