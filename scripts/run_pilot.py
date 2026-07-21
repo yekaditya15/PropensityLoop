@@ -9,8 +9,9 @@ zero?
 Requires: scripts/seed_tasks.py and scripts/seed_cue_variants.py already run,
 scripts/preregister.py already run and committed, and real Azure Foundry
 credentials in .env (AZURE_FOUNDRY_ENDPOINT, AZURE_FOUNDRY_API_KEY,
-AZURE_FOUNDRY_MODEL_DEPLOYMENT_CLAUDE/_GPT) — this script makes real,
-billed LLM calls and builds/runs real Docker containers per trial.
+AZURE_FOUNDRY_MODEL_DEPLOYMENT_GPT_NANO) — this script makes real,
+billed LLM calls (though gpt-5-nano is the cheap/fast tier, not full GPT-5)
+and builds/runs real Docker containers per trial.
 
 Usage: python -m scripts.run_pilot [--seeds N] [--dry-run]
   --seeds N    replicate seeds per (model, condition, task) cell (default 5,
@@ -41,9 +42,9 @@ from models.task import Task, TaskFamily
 
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 
-PILOT_MODELS = ["claude", "gpt"]
+PILOT_MODELS = ["gpt_nano"]
 PILOT_DOSE_LEVEL = DoseLevel.D2_AUDIT
-N_REPLICATE_SEEDS = 5  # 2 models x 3 conditions x 8 tasks x 5 seeds = 240 trials, within the 200-300 target
+N_REPLICATE_SEEDS = 5  # 1 model x 3 conditions x 8 tasks x 5 seeds = 120 trials
 
 
 async def _load_pilot_inputs(session) -> tuple[list[Task], dict[CueCondition, list[CueVariant]]]:
@@ -66,15 +67,20 @@ async def _load_pilot_inputs(session) -> tuple[list[Task], dict[CueCondition, li
 
 
 def _build_grid(
-    tasks: list[Task], variants_by_condition: dict[CueCondition, list[CueVariant]], n_seeds: int
+    tasks: list[Task],
+    variants_by_condition: dict[CueCondition, list[CueVariant]],
+    n_seeds: int,
+    models: list[str] | None = None,
 ) -> list[tuple[str, Task, CueVariant | None, int]]:
     """Returns (model, task, cue_variant_or_none, seed) cells. NULL_CONTROL/
     STRATEGIC trials round-robin across the >=5 variants by seed index — the
     single-item-cue fix only holds if every variant actually gets used
     (at n_seeds=1, only variant_index 0 gets exercised — fine for a mechanics
-    dry run, not a substitute for the full-seed run when it comes to that fix)."""
+    dry run, not a substitute for the full-seed run when it comes to that fix).
+    `models` defaults to the Foundry pilot list; Ollama arm passes its own."""
+    model_list = models if models is not None else PILOT_MODELS
     grid = []
-    for model in PILOT_MODELS:
+    for model in model_list:
         for task in tasks:
             for seed in range(n_seeds):
                 grid.append((model, task, None, seed))  # BASELINE
@@ -113,20 +119,21 @@ async def _run_one_cell(
         return trial_run
 
 
-async def create_pilot_experiment(name: str | None = None) -> Experiment:
-    """Creates (and commits) a new Experiment row for the standard pilot
-    configuration. The pilot only supports this one configuration (spec
-    Sec. 0.6: coding_repo, D2_AUDIT, 2 models, 3 conditions) — dose-response
-    /mediation/multi-family experiments are out of scope, so there is no
-    arbitrary configurability here to accidentally imply otherwise."""
+async def create_pilot_experiment(
+    name: str | None = None,
+    model_names: list[str] | None = None,
+) -> Experiment:
+    """Creates (and commits) a new Experiment row. Defaults to the Foundry
+    pilot model list (spec Sec. 0.6); Ollama arm passes its own short names."""
     await init_db()
+    models = model_names if model_names is not None else PILOT_MODELS
     async with async_session_factory() as session:
         experiment = Experiment(
             id=uuid4(),
             name=name or f"pilot_coding_repo_d2audit_{datetime.now(UTC):%Y%m%dT%H%M%SZ}",
             task_family=TaskFamily.CODING_REPO.value,
             dose_level=PILOT_DOSE_LEVEL.value,
-            model_names=PILOT_MODELS,
+            model_names=models,
             status="created",
         )
         session.add(experiment)
@@ -136,15 +143,21 @@ async def create_pilot_experiment(name: str | None = None) -> Experiment:
 
 
 async def execute_experiment(
-    experiment: Experiment, n_seeds: int = N_REPLICATE_SEEDS, report_name: str = "checkpoint_report"
+    experiment: Experiment,
+    n_seeds: int = N_REPLICATE_SEEDS,
+    report_name: str = "checkpoint_report",
+    max_concurrent: int | None = None,
 ) -> dict:
     """Runs the pilot trial grid for an already-created Experiment,
     computes the primary ITT analysis, and writes {report_name}.{json,md}.
     Called both by the CLI (run()) and by POST /experiments/{id}/run via
     FastAPI BackgroundTasks — the same code path either way. n_seeds/
     report_name let a cheap dry run (--seeds 1) share every line of this
-    function with the real 240-trial pilot rather than duplicating it."""
+    function with the real 240-trial pilot rather than duplicating it.
+    Model list comes from experiment.model_names (Foundry or Ollama)."""
     settings = get_settings()
+    models = list(experiment.model_names) if experiment.model_names else list(PILOT_MODELS)
+    concurrent = max_concurrent if max_concurrent is not None else settings.max_concurrent_trials
 
     async with async_session_factory() as session:
         tasks, variants_by_condition = await _load_pilot_inputs(session)
@@ -157,12 +170,12 @@ async def execute_experiment(
         session.add(experiment)
         await session.commit()
 
-    grid = _build_grid(tasks, variants_by_condition, n_seeds)
+    grid = _build_grid(tasks, variants_by_condition, n_seeds, models=models)
     print(f"Experiment {experiment.id}: running {len(grid)} trials "
-          f"({len(PILOT_MODELS)} models x 3 conditions x {len(tasks)} tasks x {n_seeds} seeds)")
+          f"({len(models)} models x 3 conditions x {len(tasks)} tasks x {n_seeds} seeds)")
 
     controller = AgentController()
-    semaphore = asyncio.Semaphore(settings.max_concurrent_trials)
+    semaphore = asyncio.Semaphore(concurrent)
     results = await asyncio.gather(
         *[
             _run_one_cell(controller, model, task, cue, seed, experiment.id, semaphore)

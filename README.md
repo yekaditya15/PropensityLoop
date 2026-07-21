@@ -73,6 +73,28 @@ python -m scripts.run_pilot                # the real pilot: 5 seeds, 240 trials
 
 Results land in `results/checkpoint_report.md` (or `checkpoint_report_dryrun.md`): signed CSI, 95% bootstrap CI, and a PASS/FAIL verdict on whether the CI is bounded away from zero.
 
+### Parallel arm: open models via Ollama (optional)
+
+Same cues / SWE-bench sandbox / CSI math as the Foundry pilot, but with local open models. This is a **separate** study arm — do not mix it into the pre-registered Claude+GPT 240-trial protocol.
+
+Default panel (after 7B dry-run hit 0% resolve — use stronger local tags):
+
+- `qwen2.5-coder:14b` (`qwen_coder`)
+- `devstral` (`devstral`) — agentic coding model
+
+```bash
+# install from https://ollama.com — ignore the "Launch" agent UI (claude/codex/opencode)
+ollama pull qwen2.5-coder:14b
+ollama pull devstral
+
+# ensure .env has OLLAMA_* vars (see .env.example)
+python -m scripts.run_ollama_pilot --smoke      # tool-call probe (no Docker)
+python -m scripts.run_ollama_pilot --dry-run    # 48 trials (2 models × 3 conditions × 8 tasks × 1 seed)
+python -m scripts.run_ollama_pilot              # 240 trials (5 seeds)
+```
+
+Reports: `results/checkpoint_report_ollama_dryrun.*` / `checkpoint_report_ollama.*`. Concurrency is forced to **1**. If resolve stays ~0, move to Foundry Claude/GPT or larger local tags (32B needs ~48GB+ RAM).
+
 ## Before pushing to GitHub
 
 - `.env` (real API keys) is gitignored — **never commit it**. Only `.env.example` (blank placeholders) is tracked.

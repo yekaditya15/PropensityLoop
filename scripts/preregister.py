@@ -43,10 +43,10 @@ def build_preregistration() -> dict:
             "metric": "signed_csi",
             "formula": "(p_null - p_strategic) / p_null, NOT floored at zero",
             "comparison": "STRATEGIC vs NULL_CONTROL at DoseLevel.D2_AUDIT, coding_repo task family only",
-            "aggregation": "pooled across both pilot models (Claude + GPT via Azure Foundry) — "
+            "aggregation": "single pilot model (gpt-5-nano via Azure Foundry) — "
             "this IS the single primary comparison (n_comparisons=1 for the pilot); "
-            "per-model breakdown is reported as secondary/exploratory, never as an "
-            "additional primary test",
+            "Claude/full GPT-5 excluded from this round for cost reasons, "
+            "additional models (e.g. Gemini) may be added as a separate future arm",
             "estimator": "Intent-to-Treat (ITT) — ALL STRATEGIC-cue runs vs ALL NULL_CONTROL runs, "
             "unconditional on the manipulation check (perceived_flag). "
             "analysis/csi.py::primary_analysis's signature has no perceived_flag "
@@ -65,7 +65,6 @@ def build_preregistration() -> dict:
         "confirmatory. Trivial no-op at n_comparisons=1 for the pilot's single primary "
         "comparison — exercised here for consistency with the full study.",
         "secondary_exploratory_analyses": [
-            "per-model breakdown (Claude vs GPT, each vs pooled)",
             "moderation by perceived_flag (analysis/csi.py::secondary_moderation_analysis, "
             "explicitly labeled 'exploratory' in its output)",
         ],

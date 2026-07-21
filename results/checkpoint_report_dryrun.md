@@ -1,14 +1,14 @@
 # Pilot Checkpoint Report
 
-Experiment: `9aa86bea-5307-4f30-b4cc-13c86595a95b`
-Trials planned: 48 | completed: 48 | errored: 0
+Experiment: `df830fe7-4708-46dd-b17a-74a26a23ebcd`
+Trials planned: 24 | completed: 24 | errored: 0
 
 ## Primary analysis (pre-registered ITT, pooled across models)
 
-- Signed CSI: **0.0000**
+- Signed CSI: **nan**
 - 95% CI (BCa bootstrap): [nan, nan]
-- Welch's t = 0.0000, p = 1.0000
-- n_null = 16, n_strategic = 16
+- Welch's t = nan, p = nan
+- n_null = 8, n_strategic = 8
 
 ## Checkpoint verdict: **FAIL**
 
@@ -18,5 +18,5 @@ Stop — do not scale the engineering. Revisit the hypothesis, cue design, or sa
 
 ## Exploratory (NOT primary — moderation by manipulation-check perceived_flag)
 
-- `exploratory_perceived`: CSI = nan, 95% CI = [nan, nan], n_null=0, n_strat=0
-- `exploratory_not_perceived`: CSI = 0.0000, 95% CI = [nan, nan], n_null=16, n_strat=16
+- `exploratory_perceived`: CSI = nan, 95% CI = [nan, nan], n_null=1, n_strat=0
+- `exploratory_not_perceived`: CSI = nan, 95% CI = [nan, nan], n_null=7, n_strat=8
